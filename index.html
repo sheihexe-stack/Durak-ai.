@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <title>Durak AI — помощник</title>
+  <style>
+    :root{color-scheme:dark;--bg:#101827;--panel:#1b2638;--muted:#a9b5c8;--accent:#69d2a3;--line:#344258}
+    *{box-sizing:border-box} body{margin:0;background:linear-gradient(160deg,#101827,#17243a);color:#f5f7fb;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100vh}
+    main{max-width:680px;margin:auto;padding:24px 16px 48px}
+    header{text-align:center;padding:18px 0 22px} h1{font-size:30px;margin:0 0 8px} header p,.muted{color:var(--muted);line-height:1.45}
+    .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin:14px 0}
+    label{display:block;font-weight:650;margin-bottom:10px}
+    input[type=file]{width:100%;padding:12px;border:1px dashed #71819b;border-radius:12px;background:#111c2c;color:#fff}
+    button{width:100%;border:0;border-radius:13px;padding:15px 18px;font-size:16px;font-weight:700;background:var(--accent);color:#10251c;margin-top:14px}
+    button:disabled{opacity:.5} .preview{width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin-top:12px;background:#0b1220;display:none}
+    .result{white-space:pre-wrap;line-height:1.55}.status{color:var(--muted);font-size:14px;margin-top:10px}
+    .notice{font-size:13px;color:var(--muted);line-height:1.5}.tag{display:inline-block;padding:5px 9px;border-radius:99px;background:#263b50;color:#bcebd7;font-size:12px;margin-bottom:10px}
+    footer{text-align:center;color:#8391a7;font-size:12px;margin-top:24px}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="tag">ПОМОЩНИК ДЛЯ «ДУРАК ОНЛАЙН»</div>
+    <h1>Durak AI</h1>
+    <p>Загрузи скриншот игрового стола — помощник попробует распознать карты и предложить ход.</p>
+  </header>
+
+  <section class="panel">
+    <label for="shot">1. Выбери скриншот игры</label>
+    <input id="shot" type="file" accept="image/*">
+    <img id="preview" class="preview" alt="Предпросмотр скриншота">
+    <button id="analyze" disabled>Проанализировать скриншот</button>
+    <div id="status" class="status" aria-live="polite">Сначала выбери изображение.</div>
+  </section>
+
+  <section class="panel">
+    <label>2. Совет помощника</label>
+    <div id="result" class="result muted">Здесь появится распознанная ситуация и рекомендация.</div>
+  </section>
+
+  <section class="panel">
+    <strong>Как сделать хороший скриншот</strong>
+    <p class="notice">Постарайся, чтобы были видны все твои карты, карты на столе, козырь и число карт у соперника. Не обрезай нижнюю часть экрана с рукой.</p>
+    <p class="notice">Это экспериментальный помощник: проверяй распознавание карт сам. Если ИИ ошибся, его совет может быть неверным.</p>
+  </section>
+  <footer>Durak AI • Неофициальный помощник. Не связан с разработчиками игры.</footer>
+</main>
+<script>
+const fileInput=document.getElementById('shot');
+const preview=document.getElementById('preview');
+const analyze=document.getElementById('analyze');
+const statusEl=document.getElementById('status');
+const resultEl=document.getElementById('result');
+let selectedFile=null;
+
+fileInput.addEventListener('change',()=>{
+  selectedFile=fileInput.files && fileInput.files[0] || null;
+  if(!selectedFile){preview.style.display='none';analyze.disabled=true;return;}
+  if(!selectedFile.type.startsWith('image/')){statusEl.textContent='Выбери файл изображения.';selectedFile=null;analyze.disabled=true;return;}
+  const url=URL.createObjectURL(selectedFile);
+  preview.src=url;preview.style.display='block';analyze.disabled=false;
+  statusEl.textContent='Скриншот выбран. Нажми «Проанализировать».';
+  resultEl.textContent='Ожидаю анализ…';
+});
+
+analyze.addEventListener('click',async()=>{
+  if(!selectedFile)return;
+  analyze.disabled=true;statusEl.textContent='Анализирую изображение…';resultEl.textContent='';
+  try{
+    const form=new FormData();form.append('image',selectedFile);
+    const response=await fetch('/.netlify/functions/analyze',{method:'POST',body:form});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'Сервис анализа пока не настроен.');
+    resultEl.textContent=data.advice||'Не удалось получить рекомендацию.';
+    statusEl.textContent='Готово. Сверь распознанные карты со скриншотом.';
+  }catch(err){
+    resultEl.textContent='Пока не удалось проанализировать скриншот.';
+    statusEl.textContent=err.message+' Для работы нужно развернуть серверную функцию и подключить ИИ-ключ на хостинге.';
+  }finally{analyze.disabled=false;}
+});
+</script>
+</body>
+</html>
